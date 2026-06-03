@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auto Bug Report Generator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f6f8fa; padding: 30px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { color: #24292e; margin-bottom: 10px; }
+        p { color: #666; margin-bottom: 20px; }
+        textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: monospace; font-size: 13px; margin-bottom: 10px; }
+        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 10px; }
+        button { padding: 10px 20px; background: #2ea44f; color: white; border: none; border-radius: 6px; font-size: 15px; cursor: pointer; margin-right: 10px; }
+        .btn-blue { background: #0366d6; }
+        .result { background: white; padding: 20px; border-radius: 8px; margin-top: 20px; border: 1px solid #ddd; display:none; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 13px; background: #fff3cd; color: #856404; margin-bottom: 10px; }
+        .file { background: #f6f8fa; padding: 8px 12px; border-radius: 5px; font-family: monospace; font-size: 13px; margin: 5px 0; }
+        .fix { background: #e6f4ea; padding: 12px; border-radius: 6px; color: #2ea44f; margin-top: 10px; }
+        h3 { margin: 15px 0 8px; color: #24292e; }
+        ol { padding-left: 20px; color: #444; line-height: 1.8; }
+        .success { background: #e6f4ea; padding: 10px; border-radius: 5px; color: #2ea44f; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐛 Auto Bug Report Generator</h1>
+        <p>Paste your Python traceback and get a perfectly formatted GitHub issue instantly</p>
+        <textarea id="traceback" rows="10" placeholder="Paste your Python traceback here..."></textarea>
+        <input type="text" id="repo_name" placeholder="GitHub repo name (optional) e.g. code-review-agent" />
+        <button onclick="analyze()">🔍 Analyze Bug</button>
+        <button class="btn-blue" onclick="createIssue()">📋 Create GitHub Issue</button>
+        <div class="result" id="result">
+            <h2 id="error_type"></h2>
+            <span class="badge" id="severity"></span>
+            <p id="error_message"></p>
+            <h3>📁 Affected Files</h3>
+            <div id="affected_files"></div>
+            <h3>🔄 Steps to Reproduce</h3>
+            <ol id="steps"></ol>
+            <h3>💡 Suggested Fix</h3>
+            <div class="fix" id="suggested_fix"></div>
+            <div id="github_result"></div>
+        </div>
+    </div>
+    <script>
+        async function analyze() {
+            const traceback = document.getElementById('traceback').value;
+            const response = await fetch('/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ traceback })
+            });
+            const data = await response.json();
+            document.getElementById('result').style.display = 'block';
+            document.getElementById('error_type').innerText = data.error_type;
+            document.getElementById('severity').innerText = data.severity;
+            document.getElementById('error_message').innerText = data.error_message;
+            document.getElementById('affected_files').innerHTML = data.affected_files
+                .map(f => '<div class="file">📄 ' + f.file + ' — Line ' + f.line + '</div>').join('');
+            document.getElementById('steps').innerHTML = data.steps_to_reproduce
+                .map(s => '<li>' + s + '</li>').join('');
+            document.getElementById('suggested_fix').innerText = data.suggested_fix;
+        }
+
+        async function createIssue() {
+            const traceback = document.getElementById('traceback').value;
+            const repo_name = document.getElementById('repo_name').value;
+            const response = await fetch('/create-issue', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ traceback, repo_name })
+            });
+            const data = await response.json();
+            document.getElementById('github_result').innerHTML = data.url
+                ? '<div class="success">✅ Issue created! <a href="' + data.url + '" target="_blank">View on GitHub</a></div>'
+                : '<div style="color:red">' + data.error + '</div>';
+        }
+    </script>
+</body>
+</html>
